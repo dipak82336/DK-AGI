@@ -1,0 +1,14 @@
+
+=== KalpanaAGI Neural Engine ===
+1. Train Math (Backpropagation)
+2. Solve Math (Neural Network)
+3. Exit
+Select: === Neural Math Solver ===
+Vocab Loaded. Size: 67
+
+Enter equation (e.g. '2+2', '9*9') or 'exit':
+=== KalpanaAGI Neural Engine ===
+1. Train Math (Backpropagation)
+2. Solve Math (Neural Network)
+3. Exit
+Select:
