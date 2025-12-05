@@ -11,33 +11,33 @@ NeuralTrainer::NeuralTrainer(int w_size) : window_size(w_size), vocab_size(0) {}
 void NeuralTrainer::load_raw_data(const std::vector<std::string>& raw_data) {
     training_inputs.clear();
     training_targets.clear();
-    
+
     std::string combined_text;
     for (const auto& line : raw_data) {
         combined_text += line + " ";
     }
     tokenizer.train(combined_text);
     vocab_size = tokenizer.get_vocab_size();
-    
+
     for (const auto& line : raw_data) {
         std::vector<int> encoded = tokenizer.encode(line);
         if (encoded.size() < 2) continue;
-        
+
         int target = encoded.back();
         std::vector<int> input_seq(encoded.begin(), encoded.end() - 1);
-        
+
         while (input_seq.size() < (size_t)window_size) {
             input_seq.insert(input_seq.begin(), 0);
         }
         if (input_seq.size() > (size_t)window_size) {
             input_seq.erase(input_seq.begin(), input_seq.end() - window_size);
         }
-        
+
         training_inputs.push_back(input_seq);
         training_targets.push_back(target);
     }
-    
-    std::cout << "Data Loaded. Vocab: " << vocab_size 
+
+    std::cout << "Data Loaded. Vocab: " << vocab_size
               << ", Samples: " << training_inputs.size() << std::endl;
 }
 
@@ -89,70 +89,70 @@ void NeuralTrainer::train(int max_epochs, double lr) {
 
     std::cout << "\n=== ADAM OPTIMIZER TRAINING (Mini-Batch 32) ===" << std::endl;
     std::cout << "Architecture: Input -> 1024 -> 1024 -> Output" << std::endl;
-    
+
     int input_dim = window_size * vocab_size;
     int output_dim = vocab_size;
     int batch_size = 32;
-    
+
     model = std::make_unique<Model>();
     model->add_layer(std::make_unique<DenseLayer>(input_dim, 1024, ActivationType::RELU));
     model->add_layer(std::make_unique<DenseLayer>(1024, 1024, ActivationType::RELU));
     model->add_layer(std::make_unique<DenseLayer>(1024, output_dim, ActivationType::SOFTMAX));
-    
+
     std::random_device rd;
     std::mt19937 gen(rd());
     std::vector<size_t> indices(training_inputs.size());
     for (size_t i = 0; i < indices.size(); ++i) indices[i] = i;
-    
+
     double current_lr = lr;
-    
+
     for (int epoch = 0; epoch < max_epochs; ++epoch) {
         std::shuffle(indices.begin(), indices.end(), gen);
-        
+
         double total_loss = 0.0;
         int correct = 0;
         int batch_count = 0;
-        
+
         for (size_t i = 0; i < training_inputs.size(); ++i) {
             size_t idx = indices[i];
-            
+
             Matrix input = get_input_vector(training_inputs[idx]);
             Matrix target = get_target_vector(training_targets[idx]);
-            
+
             Matrix output = model->forward(input);
-            
+
             if (get_predicted_token(output) == training_targets[idx]) correct++;
-            
+
             // Accumulate gradients
             double loss = model->backward(target);
             total_loss += loss;
             batch_count++;
-            
+
             // Update weights every batch_size
             if (batch_count >= batch_size) {
                 model->update_weights(current_lr);
                 batch_count = 0;
             }
         }
-        
+
         // Update remaining gradients
         if (batch_count > 0) {
             model->update_weights(current_lr);
         }
-        
+
         double accuracy = (double)correct / training_inputs.size() * 100;
-        
+
         if (epoch % 10 == 0 || epoch < 10) {
             std::cout << "Epoch " << epoch << " | Loss: " << (total_loss / training_inputs.size())
                       << " | Accuracy: " << accuracy << "%" << std::endl;
         }
-        
+
         if (accuracy >= 99.0) {
             std::cout << "99%+ Accuracy at Epoch " << epoch << "!" << std::endl;
             break;
         }
     }
-    
+
     int correct = 0;
     for (size_t i = 0; i < training_inputs.size(); ++i) {
         Matrix input = get_input_vector(training_inputs[i]);
@@ -161,9 +161,9 @@ void NeuralTrainer::train(int max_epochs, double lr) {
     }
     double final_acc = (double)correct / training_inputs.size() * 100;
     std::cout << "Final: " << final_acc << "%" << std::endl;
-    
-    model->save("logic_model.kalpana");
-    tokenizer.save("logic_vocab.txt");
+
+    model->save("data/logic_model.kalpana");
+    tokenizer.save("data/logic_vocab.txt");
     std::cout << "Model saved." << std::endl;
 }
 
@@ -172,26 +172,26 @@ std::string NeuralTrainer::generate(const std::string& seed, int length) {
         model = std::make_unique<Model>();
         int input_dim = window_size * vocab_size;
         int output_dim = vocab_size;
-        
+
         model->add_layer(std::make_unique<DenseLayer>(input_dim, 1024, ActivationType::RELU));
         model->add_layer(std::make_unique<DenseLayer>(1024, 1024, ActivationType::RELU));
         model->add_layer(std::make_unique<DenseLayer>(1024, output_dim, ActivationType::SOFTMAX));
-        
-        if (!model->load("logic_model.kalpana")) {
+
+        if (!model->load("data/logic_model.kalpana")) {
             return "Error: Model not loaded.";
         }
     }
-    
+
     std::string formatted = seed;
     while (!formatted.empty() && std::isspace(formatted.back())) formatted.pop_back();
     if (formatted.find('=') == std::string::npos) {
         formatted += " =";
     }
-    
+
     std::vector<int> window = tokenizer.encode(formatted);
     while (window.size() < (size_t)window_size) window.insert(window.begin(), 0);
     if (window.size() > (size_t)window_size) window.erase(window.begin(), window.end() - window_size);
-    
+
     std::string result = formatted;
     for (int i = 0; i < length; ++i) {
         Matrix input = get_input_vector(window);
